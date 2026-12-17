@@ -1,41 +1,30 @@
-import { useState } from "react";
 import "./App.css";
 import Sea from "./components/sea/Sea";
 import useGameLoop from "./hooks/useGameLoop";
 import useKeyboard from "./hooks/useKeyboard";
 import Boat from "./components/boat/Boat";
 import updateCamera from "./game/camera";
-import getDirection from "./game/input";
+import { useGameStore } from "./stores/useGameStore";
+import updateBoat from "./game/boat";
 
 const DEADZONE = 200;
-const SPEED = 200; // px pro Sekunde
 
 function App() {
-  // linke obere Ecke der sichtbaren Welt
-  const [camPos, setCamPos] = useState({ x: 0, y: 0 });
-  // Mitte des Boots
-  const [boatPos, setBoatPos] = useState({ x: 350, y: 200 });
-
-  const boatScreenPos = { x: boatPos.x - camPos.x, y: boatPos.y - camPos.y };
+  const boatPos = useGameStore((s) => s.boatPosition);
+  const camPos = useGameStore((s) => s.cameraPosition);
 
   const keys = useKeyboard();
 
   useGameLoop((dt) => {
-    const direction = getDirection(keys.current);
-    const newBoatPos = { x: boatPos.x + direction.x * SPEED * dt, y: boatPos.y + direction.y * SPEED * dt };
+    const { boatPosition, cameraPosition } = useGameStore.getState();
 
-    // nur update, wenn Boot sich bewegt hat
-    if (boatPos.x !== newBoatPos.x || boatPos.y !== newBoatPos.y) {
-      setBoatPos(newBoatPos);
-    }
+    const newBoatPos = updateBoat(boatPosition, keys.current, dt);
+    const newCamPos = updateCamera(newBoatPos, cameraPosition, DEADZONE);
 
-    const newCamPos = updateCamera(newBoatPos, camPos, DEADZONE);
-
-    // nur update, wenn Camera sich bewegt hat
-    if (camPos.x !== newCamPos.x || camPos.y !== newCamPos.y) {
-      setCamPos(newCamPos);
-    }
+    useGameStore.setState({ boatPosition: newBoatPos, cameraPosition: newCamPos });
   });
+
+  const boatScreenPos = { x: boatPos.x - camPos.x, y: boatPos.y - camPos.y };
 
   return (
     <div className="main">
